@@ -1,0 +1,118 @@
+name: sharding-repl-cache
+
+services:
+  config-server1:
+    container_name: config-server1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --configsvr --replSet cfgReplSet --port 27019 --bind_ip_all
+    volumes:
+      - config_data1:/data/db
+
+  config-server2:
+    container_name: config-server2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --configsvr --replSet cfgReplSet --port 27019 --bind_ip_all
+    volumes:
+      - config_data2:/data/db
+
+  config-server3:
+    container_name: config-server3
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --configsvr --replSet cfgReplSet --port 27019 --bind_ip_all
+    volumes:
+      - config_data3:/data/db
+
+  shard1:
+    container_name: shard1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard1ReplSet --port 27018 --bind_ip_all
+    volumes:
+      - shard1_data:/data/db
+
+  shard1s1:
+    container_name: shard1s1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard1ReplSet --port 27018 --bind_ip_all
+    volumes:
+      - shard1s1_data:/data/db
+
+  shard1s2:
+    container_name: shard1s2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard1ReplSet --port 27018 --bind_ip_all
+    volumes:
+      - shard1s2_data:/data/db
+
+  shard2:
+    container_name: shard2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard2ReplSet --port 27017 --bind_ip_all
+    volumes:
+      - shard2_data:/data/db
+
+  shard2s1:
+    container_name: shard2s1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard2ReplSet --port 27017 --bind_ip_all
+    volumes:
+      - shard2s1_data:/data/db
+
+  shard2s2:
+    container_name: shard2s2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard2ReplSet --port 27017 --bind_ip_all
+    volumes:
+      - shard2s2_data:/data/db
+
+  mongos:
+    container_name: mongos
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongos --configdb cfgReplSet/config-server1:27019,config-server2:27019,config-server3:27019 --port 27017 --bind_ip_all
+    ports:
+      - "27017:27017"
+    depends_on:
+      - config-server1
+      - config-server2
+      - config-server3
+      - shard1
+      - shard1s1
+      - shard1s2
+      - shard2
+      - shard2s1
+      - shard2s2
+
+  redis:
+    container_name: redis
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  pymongo_api:
+    container_name: pymongo_api
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    depends_on:
+      - mongos
+      - redis
+    ports:
+      - "8080:8080"
+    environment:
+      MONGODB_URL: "mongodb://mongos:27017"
+      MONGODB_DATABASE_NAME: "somedb"
+      REDIS_URL: "redis://redis:6379"
+
+volumes:
+  config_data1:
+  config_data2:
+  config_data3:
+  shard1_data:
+  shard1s1_data:
+  shard1s2_data:
+  shard2_data:
+  shard2s1_data:
+  shard2s2_data:
+  redis_data:   
